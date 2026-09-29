@@ -1,0 +1,11 @@
+base_url: http://test-api.example.com
+inventory_url: http://test-inventory.example.com
+payment_url: http://test-payment.example.com
+
+db:
+  host: 127.0.0.1
+  port: 3306
+  user: test_user
+  password: test_pass
+  database: mini_order_test
+  charset: utf8mb4

@@ -1,0 +1,5 @@
+# TODO: 参考 auth_api.yaml 的格式补全
+# 建议接口:
+#   POST /api/orders/create  - 创建订单
+#   GET  /api/orders/query/{order_id} - 查询订单
+#   POST /api/orders/cancel  - 取消订单

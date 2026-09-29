@@ -1,0 +1,7 @@
+# TODO: 参考 auth_api.yaml 的格式补全
+# 建议接口:
+#   POST /payment/create   - 创建支付
+#   GET  /payment/query/{payment_id} - 查询支付状态
+#   POST /payment/callback - 模拟回调
+#   POST /mock/mode        - 切换模式（success/pending/failed/timeout）
+#   POST /mock/reset       - 重置全局状态

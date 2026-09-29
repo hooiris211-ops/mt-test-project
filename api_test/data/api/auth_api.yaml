@@ -1,0 +1,18 @@
+# 这是模板文件，示例接口为 login，其余由你填充
+
+login:
+  url: /api/auth/login
+  method: POST
+  headers:
+    Content-Type: application/json
+  # params: {}      # GET 参数（query string）
+  json:
+    username: test_user
+    password: "123456"
+  expected:
+    status_code: 200
+    required_fields:
+      - code
+      - msg
+      - data.token
+      - data.user_id

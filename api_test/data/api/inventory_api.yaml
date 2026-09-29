@@ -1,0 +1,6 @@
+# TODO: 参考 auth_api.yaml 的格式补全
+# 建议接口:
+#   POST /inventory/lock  - 锁定库存
+#   POST /inventory/unlock - 释放库存
+#   POST /mock/mode       - 切换模式（normal/out_of_stock/error）
+#   POST /mock/reset      - 重置全局状态

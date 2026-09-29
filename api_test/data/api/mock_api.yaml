@@ -1,0 +1,3 @@
+# TODO: 参考 auth_api.yaml 的格式补全
+# 用于管理各桩服务的全局状态切换（MODE 变量）
+# 建议接口统一调用 mock_service，统一入口

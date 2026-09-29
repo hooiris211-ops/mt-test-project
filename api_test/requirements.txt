@@ -1,0 +1,14 @@
+pytest
+pytest-xdist
+pytest-rerunfailures
+pytest-mock
+allure-pytest
+requests
+PyYAML
+pymysql
+SQLAlchemy
+fastapi
+uvicorn
+faker
+loguru
+python-dotenv
