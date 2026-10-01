@@ -10,7 +10,7 @@ from api_test.utils.assert_util import assert_code
 
 
 @pytest.mark.smoke
-def test_login_success(env):
+def test_login_success_01(env):
     """
     冒烟用例：验证登录接口正常工作。
     断言: code == 0，响应中包含 token 和 user_id。
@@ -24,3 +24,7 @@ def test_login_success(env):
     assert "token" in resp["data"], f"响应缺少 token: {resp}"
     assert "user_id" in resp["data"], f"响应缺少 user_id: {resp}"
     client.close()
+
+@pytest.mark.smoke
+def test_ai():
+    pass

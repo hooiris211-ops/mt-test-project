@@ -12,13 +12,13 @@ class MySQLClient:
     """轻量级 MySQL 客户端（连接式，用完即关）"""
 
     def __init__(self,
-                 host: str = DB_HOST,
+                 hosts: str = DB_HOST,
                  port: int = DB_PORT,
                  user: str = DB_USER,
                  password: str = DB_PASSWORD,
                  database: str = DB_NAME,
                  charset: str = DB_CHARSET):
-        self.cfg = dict(host=host, port=port, user=user, password=password,
+        self.cfg = dict(host=hosts, port=port, user=user, password=password,
                         database=database, charset=charset)
 
     def connect(self):
