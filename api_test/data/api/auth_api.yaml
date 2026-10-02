@@ -1,18 +1,34 @@
-# 这是模板文件，示例接口为 login，其余由你填充
-
+# 登录相关接口契约
+# 扁平格式：每个接口独立 name / method / url / headers / content_type / params / json / form / file / expected
+#
+# content_type 约定（POST 请求必须明确声明，GET 留空）：
+#   application/json                  -> 走 json 字段
+#   application/x-www-form-urlencoded -> 走 form 字段
+#   multipart/form-data               -> 走 file 字段
+#
+# GET 请求的参数必须放在 params（query string），不允许拼接在 URL 里。
+#
+# ⚠️ 这是一个 YAML 模板示例（仅保留 POST 类型 1 个示范）。
+#    自己加新接口时，按 login 这块复制一份即可：
+#    - method 改 post/get/delete
+#    - content_type 跟着改
+#    - POST 必填 json/form/file 三选一；GET 把参数塞 params
+#
 login:
-  url: /api/auth/login
-  method: POST
+  name: "用户登录"
+  method: "post"
+  url: "/api/auth/login"
+  content_type: "application/json"
   headers:
-    Content-Type: application/json
-  # params: {}      # GET 参数（query string）
+    Content-Type: "application/json"
+  params: {}
   json:
-    username: test_user
-    password: "123456"
+    username: "${username}"
+    password: "${password}"
   expected:
     status_code: 200
     required_fields:
-      - code
-      - msg
-      - data.token
-      - data.user_id
+      - "code"
+      - "msg"
+      - "data.token"
+      - "data.user_id"

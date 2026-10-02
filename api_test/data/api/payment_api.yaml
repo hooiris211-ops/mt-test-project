@@ -1,7 +1,52 @@
-# TODO: 参考 auth_api.yaml 的格式补全
-# 建议接口:
-#   POST /payment/create   - 创建支付
-#   GET  /payment/query/{payment_id} - 查询支付状态
-#   POST /payment/callback - 模拟回调
-#   POST /mock/mode        - 切换模式（success/pending/failed/timeout）
-#   POST /mock/reset       - 重置全局状态
+# 支付相关接口契约（被测服务 -> 调用支付桩 service）
+# 扁平格式：name / method / url / headers / content_type / params / json / form / file / expected
+#
+# content_type 约定（POST 请求必须明确声明，GET 留空）：
+#   application/json                  -> 走 json 字段
+#   application/x-www-form-urlencoded -> 走 form 字段
+#   multipart/form-data               -> 走 file 字段
+#
+# GET 请求的参数必须放在 params（query string），不允许拼接在 URL 里。
+#
+# X-Mock-Mode 透传：通过 headers 传递，控制桩服务响应模式（success/fail/timeout）
+#
+# ⚠️ 这是一个 YAML 模板示例（POST 保留 1 个示范）。
+#    自己加新接口时，按 create_payment 这块复制即可。
+#
+create_payment:
+  name: "创建支付"
+  method: "post"
+  url: "/api/payment/create"
+  content_type: "application/json"
+  headers:
+    Content-Type: "application/json"
+    Authorization: "Bearer ${token}"
+    X-Mock-Mode: "${mock_mode}"
+  params: {}
+  json:
+    order_id: "${order_id}"
+    amount: "${amount}"
+  expected:
+    status_code: 200
+    required_fields:
+      - "code"
+      - "msg"
+      - "data.payment_id"
+
+mock_payment_callback:
+  name: "支付回调"
+  method: "post"
+  url: "/api/payment/callback"
+  content_type: "application/json"
+  headers:
+    Content-Type: "application/json"
+    Authorization: "Bearer ${token}"
+  params: {}
+  json:
+    payment_id: "${payment_id}"
+    status: "${status}"
+  expected:
+    status_code: 200
+    required_fields:
+      - "code"
+      - "msg"

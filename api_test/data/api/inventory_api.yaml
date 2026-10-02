@@ -1,6 +1,32 @@
-# TODO: 参考 auth_api.yaml 的格式补全
-# 建议接口:
-#   POST /inventory/lock  - 锁定库存
-#   POST /inventory/unlock - 释放库存
-#   POST /mock/mode       - 切换模式（normal/out_of_stock/error）
-#   POST /mock/reset      - 重置全局状态
+# 库存桩服务接口契约（端口 8001）
+# 扁平格式：name / method / url / headers / content_type / params / json / form / file / expected
+#
+# content_type 约定（POST 请求必须明确声明，GET 留空）：
+#   application/json                  -> 走 json 字段
+#   application/x-www-form-urlencoded -> 走 form 字段
+#   multipart/form-data               -> 走 file 字段
+#
+# GET 请求的参数必须放在 params（query string），不允许拼接在 URL 里。
+#
+# X-Mock-Mode 透传：通过 headers 传递，控制桩服务响应模式（success/insufficient/timeout/error）
+#
+# ⚠️ 这是一个 YAML 模板示例（POST 保留 1 个示范）。
+#    自己加新接口时，按 lock_inventory 这块复制即可。
+#
+lock_inventory:
+  name: "锁定库存"
+  method: "post"
+  url: "/inventory/lock"
+  content_type: "application/json"
+  headers:
+    Content-Type: "application/json"
+    X-Mock-Mode: "${mock_mode}"
+  params: {}
+  json:
+    product_id: "${product_id}"
+    quantity: "${quantity}"
+  expected:
+    status_code: 200
+    required_fields:
+      - "code"
+      - "msg"

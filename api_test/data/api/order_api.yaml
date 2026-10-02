@@ -1,5 +1,55 @@
-# TODO: 参考 auth_api.yaml 的格式补全
-# 建议接口:
-#   POST /api/orders/create  - 创建订单
-#   GET  /api/orders/query/{order_id} - 查询订单
-#   POST /api/orders/cancel  - 取消订单
+# 订单相关接口契约（被测服务）
+# 扁平格式：name / method / url / headers / content_type / params / json / form / file / expected
+#
+# content_type 约定（POST 请求必须明确声明，GET 留空）：
+#   application/json                  -> 走 json 字段
+#   application/x-www-form-urlencoded -> 走 form 字段
+#   multipart/form-data               -> 走 file 字段
+#
+# GET 请求的参数必须放在 params（query string），不允许拼接在 URL 里。
+#
+# X-Mock-Mode 透传：通过 headers 传递，控制下游桩服务响应模式
+#
+# ⚠️ 这是一个 YAML 模板示例（POST + GET 各保留 1 个示范）。
+#    自己加新接口时，按下面两块复制即可。
+#
+create_order:
+  name: "创建订单"
+  method: "post"
+  url: "/api/order/create"
+  content_type: "application/json"
+  headers:
+    Content-Type: "application/json"
+    Authorization: "Bearer ${token}"
+    X-Mock-Mode: "${mock_mode}"
+
+  params: {}
+  json:
+    user_id: "${user_id}"
+    product_id: "${product_id}"
+    quantity: "${quantity}"
+  expected:
+    status_code: 200
+    required_fields:
+      - "code"
+      - "msg"
+      - "data.order_id"
+
+# 查询订单详情：GET 请求，order_id 用 path param
+query_order:
+  name: "查询订单详情"
+  method: "get"
+  url: "/api/order/${order_id}"
+  content_type: ""
+  headers:
+    Content-Type: "application/json"
+    Authorization: "Bearer ${token}"
+  params: {}
+  json: {}
+  expected:
+    status_code: 200
+    required_fields:
+      - "code"
+      - "msg"
+      - "data.order_id"
+      - "data.status"

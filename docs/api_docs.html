@@ -1,379 +1,956 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mini-Order-Test 接口设计文档</title>
-    <style>
-        :root {
-            --primary: #2563eb;
-            --success: #16a34a;
-            --warning: #ca8a04;
-            --danger: #dc2626;
-            --bg: #f8fafc;
-            --card-bg: #ffffff;
-            --text: #334155;
-            --border: #e2e8f0;
-            --code-bg: #1e293b;
-            --code-text: #e2e8f0;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini-Order-Test 接口文档</title>
+<style>
+    /* ================= 基础重置 ================= */
+    *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+    html, body {
+        height: 100%;
+    }
+    html {
+        scroll-behavior: smooth;
+    }
+
+    /* ================= 主题变量 ================= */
+    :root {
+        --primary: #2563eb;
+        --primary-hover: #1d4ed8;
+        --primary-light: #eff6ff;
+        --primary-lighter: #f0f7ff;
+        --bg: #f5f7fa;
+        --bg-card: #ffffff;
+        --border: #e5e7eb;
+        --border-light: #f3f4f6;
+        --text: #1f2937;
+        --text-secondary: #4b5563;
+        --text-muted: #9ca3af;
+        --code-bg: #1f2937;
+        --sidebar-width: 280px;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+        --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+            "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.7;
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ================= 整体两栏布局 ================= */
+    .layout {
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+    }
+
+    /* ================= 左侧导航 ================= */
+    .sidebar {
+        width: var(--sidebar-width);
+        flex-shrink: 0;
+        background: var(--bg-card);
+        border-right: 1px solid var(--border);
+        overflow-y: auto;
+        overflow-x: hidden;
+        transition: transform 0.3s ease;
+        z-index: 50;
+    }
+
+    .sidebar-header {
+        position: sticky;
+        top: 0;
+        background: var(--bg-card);
+        padding: 20px 24px 16px;
+        border-bottom: 1px solid var(--border);
+        z-index: 2;
+    }
+
+    .sidebar-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .sidebar-logo {
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(135deg, var(--primary) 0%, #60a5fa 100%);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-weight: 700;
+        font-size: 16px;
+        flex-shrink: 0;
+    }
+
+    .sidebar-title-text {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--text);
+        line-height: 1.3;
+    }
+
+    .sidebar-subtitle-text {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 2px;
+    }
+
+    .sidebar-body {
+        padding: 8px 0 24px;
+    }
+
+    .nav-group {
+        margin-bottom: 4px;
+    }
+
+    .nav-h2 {
+        display: block;
+        padding: 8px 24px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+        text-decoration: none;
+        margin-top: 8px;
+        border-left: 3px solid transparent;
+        transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .nav-h2:hover {
+        color: var(--primary);
+        background: var(--primary-lighter);
+    }
+
+    .nav-h2.active {
+        color: var(--primary);
+        background: var(--primary-lighter);
+        border-left-color: var(--primary);
+    }
+
+    .nav-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .nav-item a {
+        display: block;
+        padding: 6px 24px 6px 36px;
+        font-size: 13px;
+        color: var(--text-secondary);
+        text-decoration: none;
+        border-left: 3px solid transparent;
+        transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+        line-height: 1.5;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .nav-item a:hover {
+        color: var(--primary);
+        background: var(--primary-lighter);
+    }
+
+    .nav-item.active a {
+        color: var(--primary);
+        background: var(--primary-light);
+        border-left-color: var(--primary);
+        font-weight: 500;
+    }
+
+    /* ================= 右侧主内容 ================= */
+    .main {
+        flex: 1;
+        overflow-y: auto;
+        background: var(--bg);
+        scroll-behavior: smooth;
+    }
+
+    .main-inner {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 32px 48px 80px;
+    }
+
+    .page-title {
+        font-size: 28px;
+        font-weight: 700;
+        color: var(--text);
+        padding-bottom: 12px;
+        border-bottom: 2px solid var(--primary);
+        margin-bottom: 8px;
+    }
+
+    .page-desc {
+        color: var(--text-secondary);
+        margin-bottom: 32px;
+    }
+
+    h2 {
+        font-size: 20px;
+        font-weight: 600;
+        color: var(--primary);
+        margin: 40px 0 20px;
+        padding: 0 0 8px 12px;
+        border-bottom: 1px solid var(--border);
+        border-left: 4px solid var(--primary);
+        scroll-margin-top: 16px;
+    }
+
+    h3 {
+        font-size: 15px;
+        margin-top: 20px;
+        color: var(--text);
+    }
+
+    /* ================= 接口卡片 ================= */
+    .api {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 20px 24px;
+        margin-bottom: 16px;
+        box-shadow: var(--shadow-sm);
+        scroll-margin-top: 16px;
+        transition: box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .api:hover {
+        box-shadow: var(--shadow-md);
+        border-color: #d1d5db;
+    }
+
+    .api-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--primary);
+        margin-bottom: 12px;
+        scroll-margin-top: 16px;
+    }
+
+    .api-line {
+        font-family: "SF Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+        font-size: 13px;
+        margin: 4px 0;
+        word-break: break-all;
+    }
+
+    .api-line .key {
+        color: var(--text-muted);
+        display: inline-block;
+        min-width: 80px;
+    }
+
+    .api-line .val {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .api-line .method-get { color: #16a34a; font-weight: 600; }
+    .api-line .method-post { color: #2563eb; font-weight: 600; }
+    .api-line .method-put { color: #ca8a04; font-weight: 600; }
+    .api-line .method-delete { color: #dc2626; font-weight: 600; }
+
+    pre {
+        background: var(--code-bg);
+        color: #e6e6e6;
+        padding: 14px 18px;
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 13px;
+        line-height: 1.6;
+        margin: 10px 0;
+        font-family: "SF Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+    }
+
+    .sub-title {
+        margin-top: 14px;
+        font-size: 13px;
+        color: var(--text-secondary);
+        font-weight: 600;
+    }
+
+    .field-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 10px 0;
+        font-size: 13px;
+    }
+
+    .field-table th,
+    .field-table td {
+        border: 1px solid var(--border);
+        padding: 8px 12px;
+        text-align: left;
+    }
+
+    .field-table th {
+        background: #f9fafb;
+        font-weight: 600;
+        color: var(--text);
+    }
+
+    .field-table td.req { color: #dc2626; font-weight: 600; }
+    .field-table td.opt { color: var(--text-muted); }
+
+    /* ================= 滚动条 ================= */
+    .sidebar::-webkit-scrollbar,
+    .main::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    .sidebar::-webkit-scrollbar-track,
+    .main::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    .sidebar::-webkit-scrollbar-thumb,
+    .main::-webkit-scrollbar-thumb {
+        background: #d1d5db;
+        border-radius: 3px;
+    }
+    .sidebar::-webkit-scrollbar-thumb:hover,
+    .main::-webkit-scrollbar-thumb:hover {
+        background: #9ca3af;
+    }
+
+    /* ================= 移动端 / 窄屏 ================= */
+    .menu-toggle {
+        display: none;
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 60;
+        background: var(--primary);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+    }
+    .menu-toggle:hover {
+        background: var(--primary-hover);
+    }
+
+    .backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.4);
+        z-index: 45;
+        opacity: 0;
+        transition: opacity 0.3s;
+    }
+    .backdrop.show {
+        display: block;
+        opacity: 1;
+    }
+
+    @media (max-width: 900px) {
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            transform: translateX(-100%);
+            box-shadow: 2px 0 12px rgba(0, 0, 0, 0.1);
         }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            line-height: 1.6;
-            margin: 0;
-            padding: 20px;
+        .sidebar.open {
+            transform: translateX(0);
         }
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
+        .main-inner {
+            padding: 32px 20px 60px;
         }
-        h1 {
-            color: #0f172a;
-            border-bottom: 2px solid var(--primary);
-            padding-bottom: 10px;
-            margin-top: 0;
+        .menu-toggle {
+            display: block;
+        }
+    }
+
+    @media (max-width: 500px) {
+        .main-inner {
+            padding: 24px 14px 40px;
+        }
+        .page-title {
+            font-size: 22px;
         }
         h2 {
-            color: #1e293b;
-            margin-top: 30px;
-            padding-left: 10px;
-            border-left: 4px solid var(--primary);
-        }
-        h3 {
-            color: #475569;
-            margin-top: 20px;
-        }
-        .card {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 20px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-        }
-        .endpoint {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-        }
-        .method {
-            font-weight: bold;
-            padding: 4px 8px;
-            border-radius: 4px;
-            color: white;
-            font-size: 14px;
-            min-width: 60px;
-            text-align: center;
-        }
-        .method.post { background-color: var(--success); }
-        .method.get { background-color: var(--primary); }
-        .url {
-            font-family: monospace;
-            font-size: 16px;
-            font-weight: 600;
-            color: #1e293b;
-            background: #f1f5f9;
-            padding: 4px 8px;
-            border-radius: 4px;
-        }
-        .desc {
-            color: #64748b;
-            font-size: 14px;
-            margin-bottom: 15px;
-        }
-        .section-title {
-            font-weight: 600;
-            font-size: 15px;
-            margin: 15px 0 8px 0;
-            color: #334155;
+            font-size: 17px;
         }
         pre {
-            background-color: var(--code-bg);
-            color: var(--code-text);
-            padding: 15px;
-            border-radius: 6px;
-            overflow-x: auto;
-            font-family: "Courier New", Courier, monospace;
-            font-size: 13px;
-            line-height: 1.5;
-            margin: 0;
+            font-size: 12px;
         }
-        .note {
-            background-color: #eff6ff;
-            border-left: 4px solid var(--primary);
-            padding: 10px 15px;
-            border-radius: 0 4px 4px 0;
-            margin-bottom: 20px;
-            font-size: 14px;
-        }
-        .global-box {
-            background: #fff;
-            border: 1px dashed var(--border);
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 30px;
-        }
-        .global-box h3 {
-            margin-top: 0;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-            font-size: 14px;
-        }
-        th, td {
-            border: 1px solid var(--border);
-            padding: 8px 12px;
-            text-align: left;
-        }
-        th {
-            background-color: #f8fafc;
-            font-weight: 600;
-        }
-    </style>
+    }
+</style>
 </head>
 <body>
-    <div class="container">
-        <h1>Mini-Order-Test 接口设计文档</h1>
-        
-        <div class="global-box">
-            <h3>1. 全局约定</h3>
-            <ul>
-                <li><strong>请求域名</strong>: <code>http://localhost:8000</code></li>
-                <li><strong>请求头</strong>: <code>Content-Type: application/json</code></li>
-                <li><strong>鉴权方式</strong>: 除登录和回调接口外，Header 需携带 <code>Authorization: Bearer &lt;token&gt;</code></li>
-            </ul>
-            <div class="section-title">统一响应结构</div>
-            <pre><code>{
-  "code": 0,       // 0表示成功，非0表示业务异常
-  "msg": "success",
-  "data": {}
-}</code></pre>
-        </div>
 
-        <h2>2. 被测服务接口 (Order-Service)</h2>
+<div class="layout">
 
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/api/auth/login</span>
+    <!-- ============ 左侧导航 ============ -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-brand">
+                <div class="sidebar-logo">M</div>
+                <div>
+                    <div class="sidebar-title-text">Mini-Order-Test</div>
+                    <div class="sidebar-subtitle-text">API 接口文档</div>
+                </div>
             </div>
-            <div class="desc">用户登录，获取 Token</div>
-            
-            <div class="section-title">Request Body</div>
-            <pre><code>{
-  "username": "user01",
-  "password": "123456"
-}</code></pre>
-            
-            <div class="section-title">Response</div>
-            <pre><code>{
+        </div>
+        <div class="sidebar-body">
+            <nav id="nav"></nav>
+        </div>
+    </aside>
+
+    <div class="backdrop" id="backdrop"></div>
+
+    <!-- ============ 右侧主内容 ============ -->
+    <main class="main" id="main">
+        <div class="main-inner">
+            <button class="menu-toggle" id="menuToggle" type="button">☰ 导航</button>
+
+            <h1 class="page-title">Mini-Order-Test 接口文档</h1>
+            <p class="page-desc">本文档列出了 Mini-Order-Test 项目涉及的全部服务接口，包含被测服务与桩服务的请求/响应示例。</p>
+
+            <h2>一、被测服务 Order-Service（端口 8000）</h2>
+
+            <div class="api">
+                <div class="api-title">1. 用户登录</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">login</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8000/api/auth/login</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> username: user01, password: 123456</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>username</td><td>string</td><td>50</td><td class="req">是</td><td>用户名</td></tr>
+                        <tr><td>password</td><td>string</td><td>100</td><td class="req">是</td><td>密码（测试环境明文）</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
   "code": 0,
   "msg": "success",
   "data": {
     "token": "eyJhbGciOiJIUz...",
     "user_id": 1
   }
-}</code></pre>
-        </div>
-
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/api/order/create</span>
+}</pre>
             </div>
-            <div class="desc">创建订单，需要验证库存</div>
-            
-            <div class="section-title">Request Headers</div>
-            <pre><code>Authorization: Bearer &lt;token&gt;</code></pre>
 
-            <div class="section-title">Request Body</div>
-            <pre><code>{
-  "user_id": 1,
-  "product_id": 101,
-  "quantity": 1
-}</code></pre>
-            
-            <div class="section-title">Response</div>
-            <pre><code>{
+            <div class="api">
+                <div class="api-title">2. 创建订单</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">create_order</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8000/api/order/create</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json, Authorization: Bearer ${token}</div>
+                <div class="api-line"><span class="key">json:</span> user_id: 1, product_id: 101, quantity: 1</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>user_id</td><td>int</td><td>11</td><td class="req">是</td><td>用户ID</td></tr>
+                        <tr><td>product_id</td><td>int</td><td>11</td><td class="req">是</td><td>商品ID</td></tr>
+                        <tr><td>quantity</td><td>int</td><td>11</td><td class="req">是</td><td>购买数量，必须大于 0</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
   "code": 0,
   "msg": "success",
   "data": {
     "order_id": "ORD202310010001"
   }
-}</code></pre>
-        </div>
-
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/api/payment/create</span>
+}</pre>
             </div>
-            <div class="desc">发起支付</div>
-            
-            <div class="section-title">Request Headers</div>
-            <pre><code>Authorization: Bearer &lt;token&gt;</code></pre>
 
-            <div class="section-title">Request Body</div>
-            <pre><code>{
-  "order_id": "ORD202310010001",
-  "amount": 99.00
-}</code></pre>
-            
-            <div class="section-title">Response</div>
-            <pre><code>{
+            <div class="api">
+                <div class="api-title">3. 发起支付</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">create_payment</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8000/api/payment/create</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json, Authorization: Bearer ${token}</div>
+                <div class="api-line"><span class="key">json:</span> order_id: ORD202310010001, amount: 99.00</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>order_id</td><td>string</td><td>50</td><td class="req">是</td><td>订单业务ID</td></tr>
+                        <tr><td>amount</td><td>decimal</td><td>10,2</td><td class="req">是</td><td>支付金额</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
   "code": 0,
   "msg": "success",
   "data": {
     "payment_id": "PAY202310010001"
   }
-}</code></pre>
-        </div>
-
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/api/payment/callback</span>
+}</pre>
             </div>
-            <div class="desc">支付回调（通常由第三方支付服务调用，测试中模拟调用）</div>
-            
-            <div class="section-title">Request Body</div>
-            <pre><code>{
-  "payment_id": "PAY202310010001",
-  "status": "SUCCESS"
-}</code></pre>
-            
-            <div class="section-title">Response</div>
-            <pre><code>{
+
+            <div class="api">
+                <div class="api-title">4. 支付回调</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">payment_callback</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8000/api/payment/callback</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> payment_id: PAY202310010001, status: SUCCESS</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>payment_id</td><td>string</td><td>50</td><td class="req">是</td><td>支付业务ID</td></tr>
+                        <tr><td>status</td><td>string</td><td>30</td><td class="req">是</td><td>支付状态，枚举：SUCCESS / FAIL</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
   "code": 0,
   "msg": "success"
-}</code></pre>
-        </div>
-
-        <div class="card">
-            <div class="endpoint">
-                <span class="method get">GET</span>
-                <span class="url">/api/order/{order_id}</span>
+}</pre>
             </div>
-            <div class="desc">根据订单ID查询订单详情</div>
-            
-            <div class="section-title">Request Headers</div>
-            <pre><code>Authorization: Bearer &lt;token&gt;</code></pre>
 
-            <div class="section-title">Response</div>
-            <pre><code>{
+            <div class="api">
+                <div class="api-title">5. 查询订单</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">query_order</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-get">GET</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8000/api/order/{order_id}</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json, Authorization: Bearer ${token}</div>
+                <div class="api-line"><span class="key">params:</span> order_id: ORD202310010001（路径参数）</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>order_id</td><td>string</td><td>50</td><td class="req">是</td><td>订单业务ID，路径参数</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
   "code": 0,
   "msg": "success",
   "data": {
     "order_id": "ORD202310010001",
     "status": "PAID"
   }
-}</code></pre>
-        </div>
-
-        <h2>3. 依赖服务桩接口 (Mock Server)</h2>
-        <div class="note">
-            桩服务用于模拟外部依赖，支持动态切换行为模式，从而在自动化测试中覆盖异常场景。
-        </div>
-
-        <h3>3.1 库存服务 (端口 8001)</h3>
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/inventory/lock</span>
+}</pre>
             </div>
-            <div class="desc">锁定库存</div>
-            <div class="section-title">Request Body</div>
-            <pre><code>{ "product_id": 101, "quantity": 1 }</code></pre>
-            <div class="section-title">Response</div>
-            <pre><code>{ "code": 0, "msg": "success", "data": { "locked": true } }</code></pre>
-        </div>
 
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/mock/mode</span>
+            <h2>二、库存桩服务 Inventory-Service（端口 8001）</h2>
+
+            <div class="api">
+                <div class="api-title">1. 锁定库存</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">lock_inventory</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8001/inventory/lock</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> product_id: 101, quantity: 1</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>product_id</td><td>int</td><td>11</td><td class="req">是</td><td>商品ID</td></tr>
+                        <tr><td>quantity</td><td>int</td><td>11</td><td class="req">是</td><td>锁定数量</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
+  "code": 0,
+  "msg": "success",
+  "data": {
+    "locked": true
+  }
+}</pre>
             </div>
-            <div class="desc">切换库存服务的响应模式</div>
-            <div class="section-title">Request Body</div>
-            <pre><code>{ "mode": "normal" }</code></pre>
-            <div class="section-title">支持的 Mode</div>
-            <table>
-                <tr><th>Mode</th><th>说明</th></tr>
-                <tr><td>normal</td><td>正常，锁定成功</td></tr>
-                <tr><td>insufficient</td><td>库存不足，返回失败</td></tr>
-                <tr><td>timeout</td><td>响应超时</td></tr>
-                <tr><td>error</td><td>服务端 500 错误</td></tr>
-            </table>
-        </div>
 
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/mock/reset</span>
+            <div class="api">
+                <div class="api-title">2. 切换库存服务模式</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">set_inventory_mode</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8001/mock/mode</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> mode: normal</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>mode</td><td>string</td><td>20</td><td class="req">是</td><td>枚举：normal / insufficient / timeout / error</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
+  "code": 0,
+  "msg": "mode set success"
+}</pre>
             </div>
-            <div class="desc">重置库存服务为 normal 模式</div>
-            <div class="section-title">Response</div>
-            <pre><code>{ "code": 0, "msg": "reset success" }</code></pre>
-        </div>
 
-        <h3>3.2 支付服务 (端口 8002)</h3>
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/payment/create</span>
+            <div class="api">
+                <div class="api-title">3. 重置库存服务模式</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">reset_inventory_mode</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8001/mock/reset</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> 无</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="5" style="text-align:center;color:#888;">无请求参数</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
+  "code": 0,
+  "msg": "reset success"
+}</pre>
             </div>
-            <div class="desc">创建支付流水</div>
-            <div class="section-title">Request Body</div>
-            <pre><code>{ "order_id": "ORD202310010001", "amount": 99.00 }</code></pre>
-            <div class="section-title">Response</div>
-            <pre><code>{ "code": 0, "msg": "success", "data": { "payment_id": "PAY202310010001" } }</code></pre>
-        </div>
 
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/payment/callback</span>
+            <h2>三、支付桩服务 Payment-Service（端口 8002）</h2>
+
+            <div class="api">
+                <div class="api-title">1. 创建支付</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">mock_create_payment</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8002/payment/create</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> order_id: ORD202310010001, amount: 99.00</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>order_id</td><td>string</td><td>50</td><td class="req">是</td><td>订单业务ID</td></tr>
+                        <tr><td>amount</td><td>decimal</td><td>10,2</td><td class="req">是</td><td>支付金额</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
+  "code": 0,
+  "msg": "success",
+  "data": {
+    "payment_id": "PAY202310010001"
+  }
+}</pre>
             </div>
-            <div class="desc">支付回调</div>
-            <div class="section-title">Request Body</div>
-            <pre><code>{ "payment_id": "PAY202310010001", "status": "SUCCESS" }</code></pre>
-            <div class="section-title">Response</div>
-            <pre><code>{ "code": 0, "msg": "success" }</code></pre>
-        </div>
 
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/mock/mode</span>
+            <div class="api">
+                <div class="api-title">2. 支付回调</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">mock_payment_callback</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8002/payment/callback</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> payment_id: PAY202310010001, status: SUCCESS</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>payment_id</td><td>string</td><td>50</td><td class="req">是</td><td>支付业务ID</td></tr>
+                        <tr><td>status</td><td>string</td><td>30</td><td class="req">是</td><td>支付状态，枚举：SUCCESS / FAIL</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
+  "code": 0,
+  "msg": "success"
+}</pre>
             </div>
-            <div class="desc">切换支付服务的响应模式</div>
-            <div class="section-title">Request Body</div>
-            <pre><code>{ "mode": "success" }</code></pre>
-            <div class="section-title">支持的 Mode</div>
-            <table>
-                <tr><th>Mode</th><th>说明</th></tr>
-                <tr><td>success</td><td>正常，支付成功</td></tr>
-                <tr><td>fail</td><td>支付失败</td></tr>
-                <tr><td>timeout</td><td>响应超时</td></tr>
-            </table>
-        </div>
 
-        <div class="card">
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <span class="url">/mock/reset</span>
+            <div class="api">
+                <div class="api-title">3. 切换支付服务模式</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">set_payment_mode</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8002/mock/mode</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> mode: success</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>mode</td><td>string</td><td>20</td><td class="req">是</td><td>枚举：success / fail / timeout</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
+  "code": 0,
+  "msg": "mode set success"
+}</pre>
             </div>
-            <div class="desc">重置支付服务为 success 模式</div>
-            <div class="section-title">Response</div>
-            <pre><code>{ "code": 0, "msg": "reset success" }</code></pre>
-        </div>
 
-    </div>
+            <div class="api">
+                <div class="api-title">4. 重置支付服务模式</div>
+                <div class="api-line"><span class="key">接口名:</span> <span class="val">reset_payment_mode</span></div>
+                <div class="api-line"><span class="key">method:</span> <span class="method-post">POST</span></div>
+                <div class="api-line"><span class="key">url:</span> <span class="val">http://localhost:8002/mock/reset</span></div>
+                <div class="api-line"><span class="key">headers:</span> Content-Type: application/json</div>
+                <div class="api-line"><span class="key">json:</span> 无</div>
+
+                <div class="sub-title">请求字段：</div>
+                <table class="field-table">
+                    <thead>
+                        <tr><th>字段名</th><th>类型</th><th>长度</th><th>是否必填</th><th>说明</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="5" style="text-align:center;color:#888;">无请求参数</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="sub-title">响应示例：</div>
+                <pre>{
+  "code": 0,
+  "msg": "reset success"
+}</pre>
+            </div>
+
+            <h2>四、全局约定</h2>
+
+            <div class="api">
+                <div class="api-line"><span class="key">请求域名:</span> http://localhost:8000（被测服务）</div>
+                <div class="api-line"><span class="key">鉴权方式:</span> 除登录、回调外，Header 携带 Authorization: Bearer ${token}</div>
+                <div class="api-line"><span class="key">统一响应:</span> code=0 表示成功，非 0 表示业务异常</div>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<script>
+    (function () {
+        'use strict';
+
+        /* ============ DOM 引用 ============ */
+        const nav = document.getElementById('nav');
+        const content = document.querySelector('.main-inner');
+        const main = document.getElementById('main');
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('backdrop');
+        const menuToggle = document.getElementById('menuToggle');
+
+        /* ============ 1. 自动提取标题并生成左侧导航 ============ */
+        const allHeadings = [];
+        let navHTML = '';
+        let openGroups = 0;
+
+        Array.from(content.children).forEach(function (child) {
+            if (child.tagName === 'H2') {
+                // 关闭上一个分组
+                if (openGroups > 0) {
+                    navHTML += '</ul></div>';
+                    openGroups--;
+                }
+                const id = 'section-' + allHeadings.length;
+                child.id = id;
+                allHeadings.push({ id: id, el: child, title: child.textContent.trim() });
+                navHTML += '<div class="nav-group">'
+                    + '<a class="nav-h2" href="#' + id + '">' + escapeHtml(child.textContent.trim()) + '</a>'
+                    + '<ul class="nav-list">';
+                openGroups++;
+            } else if (child.classList && child.classList.contains('api')) {
+                const apiTitle = child.querySelector('.api-title');
+                if (apiTitle) {
+                    const id = 'api-' + allHeadings.length;
+                    apiTitle.id = id;
+                    allHeadings.push({ id: id, el: apiTitle, title: apiTitle.textContent.trim() });
+                    navHTML += '<li class="nav-item">'
+                        + '<a href="#' + id + '">' + escapeHtml(apiTitle.textContent.trim()) + '</a>'
+                        + '</li>';
+                }
+            }
+        });
+        if (openGroups > 0) {
+            navHTML += '</ul></div>';
+        }
+        nav.innerHTML = navHTML;
+
+        // 简单的 HTML 转义，避免标题中出现特殊字符破坏结构
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        /* ============ 2. 平滑滚动到目标 ============ */
+        function scrollToTarget(id) {
+            const target = document.getElementById(id);
+            if (!target) return;
+            const mainRect = main.getBoundingClientRect();
+            const targetRect = target.getBoundingClientRect();
+            const offset = targetRect.top - mainRect.top + main.scrollTop - 16;
+            main.scrollTo({ top: offset, behavior: 'smooth' });
+        }
+
+        /* ============ 3. 高亮左侧激活项 ============ */
+        let activeId = null;
+        function setActiveLink(id) {
+            if (id === activeId) return;
+            activeId = id;
+
+            nav.querySelectorAll('.active').forEach(function (el) {
+                el.classList.remove('active');
+            });
+
+            const link = nav.querySelector('a[href="#' + id + '"]');
+            if (!link) return;
+            link.classList.add('active');
+
+            // 把激活项自动滚到侧边栏可视区
+            const linkRect = link.getBoundingClientRect();
+            const sidebarRect = sidebar.getBoundingClientRect();
+            if (linkRect.top < sidebarRect.top + 60 || linkRect.bottom > sidebarRect.bottom - 20) {
+                link.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
+
+            // 同步 URL hash（不触发跳转）
+            if (history.replaceState) {
+                try {
+                    history.replaceState(null, '', '#' + id);
+                } catch (e) { /* file:// 等环境可能受限，忽略 */ }
+            }
+        }
+
+        /* ============ 4. ScrollSpy（基于 getBoundingClientRect，rAF 节流） ============ */
+        let ticking = false;
+        function updateScrollSpy() {
+            const mainRect = main.getBoundingClientRect();
+            const threshold = mainRect.top + 100; // 距离主内容顶部 100px 的"激活线"
+
+            let currentId = null;
+            for (let i = 0; i < allHeadings.length; i++) {
+                const rect = allHeadings[i].el.getBoundingClientRect();
+                if (rect.top <= threshold) {
+                    currentId = allHeadings[i].id;
+                } else {
+                    break;
+                }
+            }
+            if (currentId) {
+                setActiveLink(currentId);
+            } else if (allHeadings.length > 0) {
+                // 页面在顶部时，激活第一项
+                setActiveLink(allHeadings[0].id);
+            }
+        }
+        function onScroll() {
+            if (!ticking) {
+                window.requestAnimationFrame(function () {
+                    updateScrollSpy();
+                    ticking = false;
+                });
+                ticking = true;
+            }
+        }
+        main.addEventListener('scroll', onScroll, { passive: true });
+
+        /* ============ 5. 导航点击 ============ */
+        nav.addEventListener('click', function (e) {
+            const link = e.target.closest('a[href^="#"]');
+            if (!link) return;
+            e.preventDefault();
+            const id = link.getAttribute('href').slice(1);
+            scrollToTarget(id);
+
+            // 移动端点击后自动收起侧边栏
+            if (window.innerWidth <= 900) {
+                closeSidebar();
+            }
+        });
+
+        /* ============ 6. 移动端侧边栏控制 ============ */
+        function openSidebar() {
+            sidebar.classList.add('open');
+            backdrop.classList.add('show');
+        }
+        function closeSidebar() {
+            sidebar.classList.remove('open');
+            backdrop.classList.remove('show');
+        }
+        menuToggle.addEventListener('click', function () {
+            if (sidebar.classList.contains('open')) {
+                closeSidebar();
+            } else {
+                openSidebar();
+            }
+        });
+        backdrop.addEventListener('click', closeSidebar);
+
+        /* ============ 7. 初始化 ============ */
+        updateScrollSpy();
+        window.addEventListener('resize', updateScrollSpy);
+        window.addEventListener('load', function () {
+            updateScrollSpy();
+            // 处理初始 URL hash（如直接打开 #api-3）
+            if (location.hash && location.hash.length > 1) {
+                const id = location.hash.slice(1);
+                setTimeout(function () { scrollToTarget(id); }, 80);
+            }
+        });
+    })();
+</script>
+
 </body>
 </html>

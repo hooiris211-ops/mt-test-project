@@ -1,11 +1,6 @@
-base_url: http://127.0.0.1:8000
-inventory_url: http://127.0.0.1:8001
-payment_url: http://127.0.0.1:8002
-
+env_name: dev
+base_url: "http://localhost:8000"
+inventory_url: "http://localhost:8001"
+payment_url: "http://localhost:8002"
 db:
-  host: 127.0.0.1
-  port: 3306
-  user: root
-  password: root123
-  database: mini_order
-  charset: utf8mb4
+  name: "mini_order_test"
