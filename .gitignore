@@ -1,7 +1,10 @@
 __pycache__/
 *.pyc
 .venv/
+venv/
 allure-results/
 *.log
 .idea/
 .env
+.env.local
+.DS_Store

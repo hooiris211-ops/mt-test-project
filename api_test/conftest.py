@@ -1,54 +1,131 @@
-# 这是模板文件，示例 fixture 为 env，其余由你填充
 """
 api_test 层全局 pytest fixtures。
-Session 级别 fixtures 放在这里，TestCase 级别的放 testcases/conftest.py。
+
+约定：
+- env / token / service / api 实例：function 级，保证每个用例独立
+- request_client：function 级 + yield 模式，teardown 自动 close()
+- Service 内部不缓存任何数据，所有数据流转由 testcase 层显式组装
+
+注意：本 conftest 中所有 fixture 均只做"依赖注入"，不产生副作用。
+    用例级副作用（如 mock 重置、测试数据清理）放到 testcases/conftest.py。
 """
+from __future__ import annotations
+
+from typing import Any, Dict
+
 import pytest
-from api_test.config.env import load_env
-from api_test.utils.request_client import RequestClient
+
 from api_test.api.auth_api import AuthApi
-from api_test.api.order_api import OrderApi
 from api_test.api.inventory_api import InventoryApi
+from api_test.api.order_api import OrderApi
 from api_test.api.payment_api import PaymentApi
-from api_test.api.mock_api import MockApi
+from api_test.config.env import load_env
 from api_test.service.auth_service import AuthService
 from api_test.service.order_service import OrderService
 from api_test.service.payment_service import PaymentService
-from api_test.service.mock_service import MockService
+from api_test.service.inventory_service import InventoryService
 from api_test.utils.logger import get_logger as log
+from api_test.utils.request_client import RequestClient
+
+log = log.bind(layer="conftest") if hasattr(log, "bind") else log
 
 
-# ─── 示例 fixture（完整实现）───────────────────────────────────────────────────
+# ─── 环境配置（session 级，env 配置只在测试启动时加载一次） ──────────────────────
 @pytest.fixture(scope="session")
-def env():
+def env() -> Dict[str, Any]:
     """
     Session 级 fixture：加载环境配置（dev / test）。
-    所有测试共享同一份配置。
+    提供 base_url / inventory_url / payment_url / db 等。
     """
     return load_env("dev")
 
 
-# ─── TODO: token fixture ─────────────────────────────────────────────────────
-# 用途: 登录后自动获取 token，注入到所有需要认证的请求
-# 签名: @pytest.fixture(scope="session")
-# 实现提示: 调用 auth_service.login，提取 response["data"]["token"]，写入 header
-# 使用示例: def test_order(env, token): headers = {"Authorization": token}
+# ─── 基础账号（function 级，便于用例参数化覆盖） ────────────────────────────────
+@pytest.fixture
+def default_user() -> Dict[str, str]:
+    """默认登录账号（基于 init.sql 中的 user01）。"""
+    return {"username": "user01", "password": "123456"}
 
 
-# ─── TODO: db_conn fixture ──────────────────────────────────────────────────
-# 用途: 提供数据库连接，测试结束后自动关闭
-# 签名: @pytest.fixture(scope="session") 或 scope="function"
-# 实现提示: from api_test.db.mysql_client import MySQLClient
+# ─── request_client（function 级，保证用例隔离 + teardown 关闭） ────────────────
+@pytest.fixture
+def request_client(env) -> RequestClient:
+    """
+    Function 级 fixture：返回绑定主服务 base_url 的 RequestClient。
+    用例结束后自动调用 close() 释放底层连接。
+    """
+    client = RequestClient(base_url=env["base_url"])
+    log.debug("RequestClient 已创建，base_url={}", env["base_url"])
+    yield client
+    client.close()
+    log.debug("RequestClient 已关闭")
+
+@pytest.fixture
+def inventory_client(env) -> RequestClient:
+    """
+    Function 级 fixture：返回绑定库存桩服务 inventory_url 的 RequestClient。
+    库存桩服务在独立端口，需要单独的 client。
+    """
+    client = RequestClient(base_url=env["inventory_url"])
+    log.debug("InventoryClient 已创建，base_url={}", env["inventory_url"])
+    yield client
+    client.close()
+    log.debug("InventoryClient 已关闭")
+    
+# ─── token fixture：登录后自动获取 token / user_id，返回 dict 供用例显式传入 ──
+@pytest.fixture
+def token(request_client, auth_service, default_user) -> Dict[str, Any]:
+    """
+    Function 级 fixture：登录后返回 {"token": ..., "user_id": ...}。
+    用例中应显式使用：
+        def test_x(auth_service, token):
+            resp = auth_service.xxx(token=token["token"], user_id=token["user_id"], ...)
+    """
+    resp = auth_service.login(
+        username=default_user["username"],
+        password=default_user["password"],
+    )
+    assert resp.get("code") == 0, f"登录失败，无法获取 token: {resp}"
+    data = resp.get("data") or {}
+    return {
+        "token": data.get("token"),
+        "user_id": data.get("user_id"),
+    }
 
 
-# ─── TODO: request_client fixture ─────────────────────────────────────────
-# 用途: 提供全局 HTTP 客户端，session 级复用
-# 签名: @pytest.fixture(scope="session")
+# ─── API 实例（注入到 service 之前先注入 api） ──────────────────────────────────
+@pytest.fixture
+def auth_api(request_client) -> AuthApi:
+    return AuthApi(request_client)
 
 
-# ─── TODO: service 层 fixtures ─────────────────────────────────────────────
-# 用途: 将 Service 实例注入到测试用例
-# 实现提示:
-#   @pytest.fixture(scope="session")
-#   def auth_service(request_client):
-#       return AuthService(AuthApi(request_client))
+@pytest.fixture
+def order_api(request_client) -> OrderApi:
+    return OrderApi(request_client)
+
+
+@pytest.fixture
+def payment_api(request_client) -> PaymentApi:
+    return PaymentApi(request_client)
+
+
+# ─── Service 实例（注入到 testcases） ──────────────────────────────────────────
+@pytest.fixture
+def auth_service(auth_api) -> AuthService:
+    return AuthService(auth_api)
+
+
+@pytest.fixture
+def order_service(order_api) -> OrderService:
+    return OrderService(order_api)
+
+
+@pytest.fixture
+def payment_service(payment_api) -> PaymentService:
+    return PaymentService(payment_api)
+
+
+@pytest.fixture
+def inventory_service(inventory_client) -> InventoryApi:
+    return InventoryApi(inventory_client)
+

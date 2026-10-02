@@ -1,11 +1,6 @@
-base_url: http://test-api.example.com
-inventory_url: http://test-inventory.example.com
-payment_url: http://test-payment.example.com
-
+env_name: test
+base_url: "http://test-server:8000"
+inventory_url: "http://test-server:8001"
+payment_url: "http://test-server:8002"
 db:
-  host: 127.0.0.1
-  port: 3306
-  user: test_user
-  password: test_pass
-  database: mini_order_test
-  charset: utf8mb4
+  name: "mini_order_test_test"
