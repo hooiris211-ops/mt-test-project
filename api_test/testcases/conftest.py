@@ -51,60 +51,55 @@ def clean_test_data():
     yield
 
 
-# ─── 按需 fixture：创建一个已支付的订单（用于 refund / cancel-paid 等场景） ──
+# ─── 按需 fixture：创建一个待支付的订单 ───
 @pytest.fixture
-def prepare_order(
-    order_service,
-    payment_service,
-    token,
-) -> Callable[[int, int, int, str, str], Dict[str, Any]]:
-    """
-    返回一个工厂函数：prepare_order(product_id, quantity, amount, mock_mode, payment_mock_mode)
-    -> {"order_id": ..., "payment_id": ...}
+def prepared_order(
+        order_service,
+        token,
+) -> Dict:
+    resp = order_service.create_order(token=token["token"], user_id=token["user_id"], product_id=101, quantity=1,
+                                      mock_mode="success")
+    if resp.get("code") != 0:
+        raise RuntimeError(f"创建订单失败: {resp}")
+    return {"order_id": resp["data"]["order_id"]}
 
-    参数:
-        product_id:        商品 ID，默认 101
-        quantity:          购买数量，默认 1
-        amount:            支付金额，默认 99
-        mock_mode:         库存桩模式，默认 "normal"
-        payment_mock_mode: 支付桩模式，默认 "success"
 
-    使用示例:
-        def test_refund(prepare_order, token):
-            data = prepare_order(product_id=101, quantity=1, amount=99, mock_mode="normal", payment_mock_mode="success")
-            assert data["order_id"] is not None
-    """
-    created: Dict[str, Any] = {}
+# ─── 按需 fixture：创建一个已发起支付的订单 ───
+@pytest.fixture
+def prepared_payment(
+        order_service,
+        payment_service,
+        token,
+) -> Dict:
+    resp_order = order_service.create_order(token=token["token"], user_id=token["user_id"], product_id=101, quantity=1,
+                                            mock_mode="success")
+    if resp_order.get("code") != 0:
+        raise RuntimeError(f"创建订单失败: {resp_order}")
+    resp_payment = payment_service.create_payment(token=token["token"], order_id=resp_order["data"]["order_id"],
+                                                  amount=100,
+                                                  mock_mode="success")
+    if resp_payment.get("code") != 0:
+        raise RuntimeError(f"订单支付失败: {resp_payment}")
+    return {"order_id": resp_order["data"]["order_id"], "payment_id": resp_payment["data"]["payment_id"]}
 
-    def _factory(
-        product_id: int = 101,
-        quantity: int = 1,
-        amount: int = 99,
-        mock_mode: str = "normal",
-        payment_mock_mode: str = "success",
-    ) -> Dict[str, Any]:
-        order_resp = order_service.create_order(
-            token=token["token"],
-            user_id=token["user_id"],
-            product_id=product_id,
-            quantity=quantity,
-            mock_mode=mock_mode,
-        )
-        order_id = order_resp["data"]["order_id"]
-        pay_resp = payment_service.create_payment(
-            token=token["token"],
-            order_id=order_id,
-            amount=amount,
-            mock_mode=payment_mock_mode,
-        )
-        payment_id = pay_resp["data"]["payment_id"]
-        cb = payment_service.payment_callback(
-            payment_id=payment_id,
-            status="SUCCESS",
-            mock_mode=payment_mock_mode,
-        )
-        assert cb.get("code") == 0, f"prepare_order 回调失败: {cb}"
-        created.update({"order_id": order_id, "payment_id": payment_id})
-        return created
 
-    return _factory
+# ─── 按需 fixture：创建一个已支付完成(流水信息已回调)的订单 ───
+@pytest.fixture
+def paid_order(
+        order_service,
+        payment_service,
+        token,
+) -> Dict:
+    resp_order = order_service.create_order(token=token["token"], user_id=token["user_id"], product_id=101, quantity=1,
+                                            mock_mode="success")
+    order_id = resp_order["data"]["order_id"]
+    resp_payment = payment_service.create_payment(token=token["token"], order_id=order_id,
+                                                  amount=100,
+                                                  mock_mode="success")
+    payment_id = resp_payment["data"]["payment_id"]
+    resp_callback = payment_service.payment_callback(token=token["token"],
+                                                     payment_id=payment_id,
+                                                     status="SUCCESS")
+    if resp_callback.get("code") != 0:
+        raise RuntimeError(f"支付回调失败: {resp_callback}")
+    return {"order_id": order_id, "payment_id": payment_id}

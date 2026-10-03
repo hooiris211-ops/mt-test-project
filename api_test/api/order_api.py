@@ -57,7 +57,7 @@ class OrderApi:
         return resp.json()
 
     # ─── GET 示例 ──────────────────────────────────────────────────────────────
-    def query_order(self, token: str, order_id: str, mock_mode: str = "success") -> dict:
+    def query_order(self, token: str, order_id: str) -> dict:
         """
         查询订单详情（GET 请求示例）。
 
@@ -65,7 +65,7 @@ class OrderApi:
             token:    Bearer Token
             order_id: 订单业务 ID
         """
-        resp = self._send("query_order", token=token, order_id=order_id, mock_mode=mock_mode)
+        resp = self._send("query_order", token=token, order_id=order_id)
         return resp.json()
 
     # ─── 内部工具 ──────────────────────────────────────────────────────────────
