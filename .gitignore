@@ -8,3 +8,5 @@ allure-results/
 .env
 .env.local
 .DS_Store
+allure-report/
+
