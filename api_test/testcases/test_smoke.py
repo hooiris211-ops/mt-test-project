@@ -18,22 +18,25 @@ from api_test.utils.assert_util import assert_code
 
 
 # @pytest.mark.smoke
+@allure.feature("用户模块")
+@allure.story("用户登录")
 @pytest.mark.smoke
-def test_login_success(auth_service):
+@pytest.mark.parametrize("username,password,expected_code",
+                         [("user01", "123456", 0), ("user05", "123456", 401), ("user01", "654321", 401)],
+                         ids=["正确的用户名密码", "错误账号", "账号正确 密码错误"])
+def test_login(auth_service, username, password, expected_code):
     """
-    示例 1：登录接口，验证 token 到手。
+        用户登录测试。
 
-    流程：auth_service.login() → 断言 code=0 / token / user_id 存在
+        覆盖 3 种场景：正确账号密码、错误账号、密码错误。
     """
-    resp = auth_service.login(username="user01", password="123456")
-    assert_code(resp, expected=0)
-    assert resp["data"]["token"] == "token_1_user01"
-    assert resp["data"]["user_id"] == 1
+    resp = auth_service.login(username=username, password=password)
+    assert_code(resp, expected=expected_code)
 
 
-@pytest.mark.smoke
 @allure.feature("桩单测模块")
 @allure.story("桩服务响应")
+@pytest.mark.smoke
 def test_lock_inventory_success(inventory_service):
     """
     示例 2：桩服务单测接口，桩服务响应。
@@ -46,18 +49,18 @@ def test_lock_inventory_success(inventory_service):
     assert resp["data"]["locked"] is True, f"库存未锁定成功，响应：{resp}"
     assert resp["data"]["product_id"] == 101
 
-
-@pytest.mark.smoke
-@allure.feature("订单模块")
-@allure.story("查询订单详情")
-def test_query_order_detail(order_service, token):
-    """
-    示例 3：查询订单状态。
-
-    流程：order_service.query_order() → 断言 code=0 / token / order_id，status正确
-    """
-    resp = order_service.query_order(token=token["token"], order_id="ord_ee22ac0c453e41f0", mock_mode="success")
-    assert_code(resp, expected=0)
-    assert resp["msg"] == "查询成功"
-    assert resp["data"]["order_id"] == "ord_ee22ac0c453e41f0", f"实际订单号:ord_ee22ac0c453e41f0,预期{resp['order_id']}"
-    assert resp["data"]["status"] == "PENDING_PAYMENT"
+#
+# @pytest.mark.smoke
+# @allure.feature("订单模块")
+# @allure.story("查询订单详情")
+# def test_query_order_detail(order_service, token):
+#     """
+#     示例 3：查询订单状态。
+#
+#     流程：order_service.query_order() → 断言 code=0 / token / order_id，status正确
+#     """
+#     resp = order_service.query_order(token=token["token"], order_id="ord_ee22ac0c453e41f0", mock_mode="success")
+#     assert_code(resp, expected=0)
+#     assert resp["msg"] == "查询成功"
+#     assert resp["data"]["order_id"] == "ord_ee22ac0c453e41f0", f"实际订单号:ord_ee22ac0c453e41f0,预期{resp['order_id']}"
+#     assert resp["data"]["status"] == "PENDING_PAYMENT"

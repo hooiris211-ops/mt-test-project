@@ -51,7 +51,6 @@ class OrderService:
             self,
             token: str,
             order_id: str,
-            mock_mode: str = "success",
     ) -> dict:
         """
         查询订单业务。
@@ -65,6 +64,5 @@ class OrderService:
         """
         return self._api.query_order(
             token=token,
-            order_id=order_id,
-            mock_mode=mock_mode
+            order_id=order_id
         )

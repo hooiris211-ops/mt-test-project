@@ -10,9 +10,12 @@ from __future__ import annotations
 from api_test.utils.assert_util import assert_code, assert_db_equal
 import pytest
 from api_test.utils.assert_util import assert_code
+from api_test.utils.db_asserts.order_assert import *
+from api_test.utils.db_asserts.payment_assert import *
+from api_test.utils.db_asserts.inventory_assert import *
 
 
-@pytest.mark.smoke
+@pytest.mark.payment
 def test_create_payment_success(payment_service, order_service, token):
     """
     创建支付成功（正常模式）。
@@ -44,7 +47,7 @@ def test_create_payment_success(payment_service, order_service, token):
 # def test_create_payment(order_service, payment_service, token):
 #     # 创建订单
 #     resp_order = order_service.create_order(token=token["token"], user_id=token["user_id"], product_id=101, quantity=1,
-#                                             mock_mode="normal")
+#                                             mock_mode="NORMAL")
 #     # 发起支付
 #     resp_payment = payment_service.create_payment(token=token["token"], order_id=resp_order["data"]["order_id"],
 #                                                   amount=99,
@@ -55,7 +58,7 @@ def test_create_payment_success(payment_service, order_service, token):
 #
 
 # 支付回调成功
-@pytest.mark.smoke
+@pytest.mark.payment
 def test_payment_callback_success(order_service, payment_service, token, db):
     """
         1、创建订单
@@ -86,7 +89,7 @@ def test_payment_callback_success(order_service, payment_service, token, db):
     assert resp_callback["msg"] == "回调处理成功"
 
 
-@pytest.mark.smoke
+@pytest.mark.payment
 def test_payment_callback_fail(order_service, payment_service, token, db):
     """
        1、创建订单
@@ -115,3 +118,44 @@ def test_payment_callback_fail(order_service, payment_service, token, db):
     assert_db_equal(query_record["status"], "FAILED", "status")
     assert_code(resp_callback, expected=0)
     assert resp_callback["msg"] == "回调处理成功"
+
+
+@pytest.mark.payment
+def test_create_payment_fail(prepared_order, payment_service, token, db):
+    order_id = prepared_order["order_id"]
+    resp_payment = payment_service.create_payment(token=token["token"], order_id=order_id,
+                                                  amount=100, mock_mode="fail")
+    assert_code(resp_payment, expected=4001)  # 支付失败
+    # 查库比较数据
+    assert_order_status(db, order_id, expected="PENDING_PAYMENT")
+
+
+@pytest.mark.payment
+def test_payment_repeat_fail(paid_order, payment_service, token, db):
+    order_id, payment_id = paid_order["order_id"], paid_order["payment_id"]
+    assert_payment_status(db, payment_id, "SUCCESS")
+    assert_order_status(db, order_id, "PAID")
+    # 5、重复支付提示报错
+    resp_repeat_payment = payment_service.create_payment(token=token["token"], order_id=order_id,
+                                                         amount=100,
+                                                         mock_mode="success")
+    assert_code(resp_repeat_payment, expected=3002)
+    assert "不允许" in resp_repeat_payment["msg"]
+
+
+@pytest.mark.payment
+def test_create_payment_order_not_exist(payment_service, token):
+    # 用不存在的 order_id 发起支付，验证返回 3001。
+    resp_payment = payment_service.create_payment(token=token["token"], order_id="ord_fake_not_exist_001",
+                                                  amount=1,
+                                                  mock_mode="success")
+    assert_code(resp_payment, expected=3001)
+    assert "不存在" in resp_payment["msg"]
+
+@pytest.mark.payment
+def test_payment_callback_record_not_exist(payment_service, token):
+    resp_callback = payment_service.payment_callback(token=token["token"],
+                                                     payment_id="pay_fake_not_exist_001",
+                                                     status="SUCCESS")
+    assert_code(resp_callback, expected=3003)
+    assert "不存在" in resp_callback["msg"]
