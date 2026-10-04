@@ -15,6 +15,14 @@ def assert_payment_status(db: MySQLClient, payment_id: str, expected: str):
 def assert_payment_exists(db: MySQLClient, payment_id: str):
     """断言支付记录存在"""
     row = db.query_one(
-        "select status from payment_records where payment_id = %s", (payment_id,)
+        "select 1 from payment_records where payment_id = %s", (payment_id,)
     )
     assert row is not None, f"支付记录 {payment_id} 不存在"
+
+
+def assert_payment_not_exists(db: MySQLClient, payment_id: str):
+    """断言支付记录不存在"""
+    row = db.query_one(
+        "select 1 from payment_records where payment_id = %s", (payment_id,)
+    )
+    assert row is None, f"支付记录 {payment_id} 存在"

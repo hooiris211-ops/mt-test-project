@@ -2,8 +2,8 @@
 api_test 层全局 pytest fixtures。
 
 约定：
-- env / token / service / api 实例：function 级，保证每个用例独立
-- request_client：function 级 + yield 模式，teardown 自动 close()
+- env / token / service / api 实例：session 级，整个测试会话只初始化一次
+- request_client：session 级 + yield 模式，会话结束统一 close()
 - Service 内部不缓存任何数据，所有数据流转由 testcase 层显式组装
 
 注意：本 conftest 中所有 fixture 均只做"依赖注入"，不产生副作用。
@@ -40,19 +40,19 @@ def env() -> Dict[str, Any]:
     return load_env("dev")
 
 
-# ─── 基础账号（function 级，便于用例参数化覆盖） ────────────────────────────────
-@pytest.fixture
+# ─── 基础账号（session 级，便于会话内复用） ────────────────────────────────────
+@pytest.fixture(scope="session")
 def default_user() -> Dict[str, str]:
     """默认登录账号（基于 init.sql 中的 user01）。"""
     return {"username": "user01", "password": "123456"}
 
 
-# ─── request_client（function 级，保证用例隔离 + teardown 关闭） ────────────────
-@pytest.fixture
+# ─── request_client（session 级，会话结束统一关闭） ───────────────────────────
+@pytest.fixture(scope="session")
 def request_client(env) -> RequestClient:
     """
-    Function 级 fixture：返回绑定主服务 base_url 的 RequestClient。
-    用例结束后自动调用 close() 释放底层连接。
+    Session 级 fixture：返回绑定主服务 base_url 的 RequestClient。
+    会话结束自动调用 close() 释放底层连接。
     """
     client = RequestClient(base_url=env["base_url"])
     log.debug("RequestClient 已创建，base_url={}", env["base_url"])
@@ -60,10 +60,10 @@ def request_client(env) -> RequestClient:
     client.close()
     log.debug("RequestClient 已关闭")
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def inventory_client(env) -> RequestClient:
     """
-    Function 级 fixture：返回绑定库存桩服务 inventory_url 的 RequestClient。
+    Session 级 fixture：返回绑定库存桩服务 inventory_url 的 RequestClient。
     库存桩服务在独立端口，需要单独的 client。
     """
     client = RequestClient(base_url=env["inventory_url"])
@@ -71,12 +71,12 @@ def inventory_client(env) -> RequestClient:
     yield client
     client.close()
     log.debug("InventoryClient 已关闭")
-    
+
 # ─── token fixture：登录后自动获取 token / user_id，返回 dict 供用例显式传入 ──
-@pytest.fixture
+@pytest.fixture(scope="session")
 def token(request_client, auth_service, default_user) -> Dict[str, Any]:
     """
-    Function 级 fixture：登录后返回 {"token": ..., "user_id": ...}。
+    Session 级 fixture：登录后返回 {"token": ..., "user_id": ...}。
     用例中应显式使用：
         def test_x(auth_service, token):
             resp = auth_service.xxx(token=token["token"], user_id=token["user_id"], ...)
@@ -85,7 +85,8 @@ def token(request_client, auth_service, default_user) -> Dict[str, Any]:
         username=default_user["username"],
         password=default_user["password"],
     )
-    assert resp.get("code") == 0, f"登录失败，无法获取 token: {resp}"
+    if resp.get("code") != 0:
+        raise RuntimeError(f"登录失败，无法获取 token: {resp}")
     data = resp.get("data") or {}
     return {
         "token": data.get("token"),
@@ -94,38 +95,39 @@ def token(request_client, auth_service, default_user) -> Dict[str, Any]:
 
 
 # ─── API 实例（注入到 service 之前先注入 api） ──────────────────────────────────
-@pytest.fixture
+@pytest.fixture(scope="session")
 def auth_api(request_client) -> AuthApi:
     return AuthApi(request_client)
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def order_api(request_client) -> OrderApi:
     return OrderApi(request_client)
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def payment_api(request_client) -> PaymentApi:
     return PaymentApi(request_client)
 
 
 # ─── Service 实例（注入到 testcases） ──────────────────────────────────────────
-@pytest.fixture
+@pytest.fixture(scope="session")
 def auth_service(auth_api) -> AuthService:
     return AuthService(auth_api)
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def order_service(order_api) -> OrderService:
     return OrderService(order_api)
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def payment_service(payment_api) -> PaymentService:
     return PaymentService(payment_api)
 
 
-@pytest.fixture
-def inventory_service(inventory_client) -> InventoryApi:
-    return InventoryApi(inventory_client)
+@pytest.fixture(scope="session")
+def inventory_service(inventory_client) -> InventoryService:
+    return InventoryService(InventoryApi(inventory_client))
+
 
