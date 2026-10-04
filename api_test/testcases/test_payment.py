@@ -122,12 +122,32 @@ def test_payment_callback_fail(order_service, payment_service, token, db):
 
 @pytest.mark.payment
 def test_create_payment_fail(prepared_order, payment_service, token, db):
+    """
+    TC-DB-05 :  订单支付失败，不创建payment_records记录
+    :param prepared_order:
+    :param payment_service:
+    :param token:
+    :param db:
+    :return:
+    """
+    # 1、查询payment_records表的记录
+    count_row_before = db.query_one("select count(*) as cnt from payment_records", ())
+    count_before = count_row_before['cnt']
+    # 2、创建订单
     order_id = prepared_order["order_id"]
     resp_payment = payment_service.create_payment(token=token["token"], order_id=order_id,
                                                   amount=100, mock_mode="fail")
     assert_code(resp_payment, expected=4001)  # 支付失败
-    # 查库比较数据
+    # 3、查库比较数据
     assert_order_status(db, order_id, expected="PENDING_PAYMENT")
+    # 4、没有新增的payment_records记录
+    count_row_after = db.query_one("select count(*) as cnt from payment_records", ())
+    count_after = count_row_after['cnt']
+    # 5、比较
+    assert count_before == count_after, (
+        f"支付失败，但 payment_records 表记录数变了："
+        f"之前 {count_before}，现在 {count_after}"
+    )
 
 
 @pytest.mark.payment
@@ -152,10 +172,38 @@ def test_create_payment_order_not_exist(payment_service, token):
     assert_code(resp_payment, expected=3001)
     assert "不存在" in resp_payment["msg"]
 
+
 @pytest.mark.payment
-def test_payment_callback_record_not_exist(payment_service, token):
+def test_payment_callback_record_not_exist(payment_service, token, db):
+    """
+    TC-DB-06 : 回调不存在的支付记录，不写任何表
+    :param payment_service:
+    :param token:
+    :return:
+    """
+    # 1、先查order表、再查payment_records表
+    user_id = token["user_id"]
+    order_row_before = db.query_one("select count(*) as cnt from orders where user_id = %s", (user_id,))
+    order_count_before = order_row_before['cnt']
+    payment_row_before = db.query_one("select count(*) as cnt from payment_records", ())
+    payment_count_before = payment_row_before['cnt']
+    # 2、构建支付失败回调流水，payment_id不存在
     resp_callback = payment_service.payment_callback(token=token["token"],
                                                      payment_id="pay_fake_not_exist_001",
                                                      status="SUCCESS")
     assert_code(resp_callback, expected=3003)
     assert "不存在" in resp_callback["msg"]
+    # 3、再查前面的表，不发生任何变化
+    order_row_after = db.query_one("select count(*) as cnt from orders where user_id = %s", (user_id,))
+    order_count_after = order_row_before['cnt']
+    payment_row_after = db.query_one("select count(*) as cnt from payment_records", ())
+    payment_count_after = payment_row_after['cnt']
+    # 4、比较
+    assert order_count_before == order_count_after, (
+        f"支付回调失败，但 orders 表记录数变了："
+        f"之前 {order_count_before}，现在 {order_count_after}"
+    )
+    assert payment_count_before == payment_count_after, (
+        f"支付回调失败，但 payment_records 表记录数变了："
+        f"之前 {payment_count_before}，现在 {payment_count_after}"
+    )

@@ -23,7 +23,7 @@ log = log.bind(layer="testcases-conftest") if hasattr(log, "bind") else log
 
 
 # ─── DB 客户端 fixture：所有用例都可见 ────────────────────────────────────
-@pytest.fixture
+@pytest.fixture(scope="session")
 def db():
     """
     DB 客户端，function 级。
@@ -103,3 +103,23 @@ def paid_order(
     if resp_callback.get("code") != 0:
         raise RuntimeError(f"支付回调失败: {resp_callback}")
     return {"order_id": order_id, "payment_id": payment_id}
+
+
+@pytest.fixture(autouse=True)
+def clean_test_data(db):
+    """
+    每条用例前后清理测试数据，保证用例隔离。
+    - 前置清理：防止上次失败留下脏数据
+    - 后置清理：防止本次数据污染下次
+    """
+    # 前置清理
+    db.execute("DELETE FROM orders WHERE user_id IN (1, 2, 3)")
+    db.execute("DELETE FROM payment_records")
+    db.execute("DELETE FROM inventory_logs")
+
+    yield
+
+    # 后置清理
+    db.execute("DELETE FROM orders WHERE user_id IN (1, 2, 3)")
+    db.execute("DELETE FROM payment_records")
+    db.execute("DELETE FROM inventory_logs")
