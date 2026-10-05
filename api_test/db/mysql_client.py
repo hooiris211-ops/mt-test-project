@@ -19,7 +19,7 @@ class MySQLClient:
     def connect(self):
         """获取连接：首次创建，之后复用。"""
         if self._conn is None or not self._conn.open:
-            self._conn = pymysql.connect(**self.cfg)
+            self._conn = pymysql.connect(**self.cfg, autocommit=True)  # ← 加 autocommit=True
         return self._conn
 
     def close(self):

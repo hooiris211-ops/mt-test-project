@@ -7,6 +7,7 @@
 X-Mock-Mode 用法：调用 service 时传 mock_mode 参数，可控制下游桩服务（库存桩 / 支付桩）的响应模式。
 """
 from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 import allure
