@@ -15,6 +15,7 @@ from __future__ import annotations
 import pytest
 import allure
 from api_test.utils.assert_util import assert_code
+from api_test.utils.decorators import log_time
 
 
 # @pytest.mark.smoke
@@ -37,6 +38,7 @@ def test_login(auth_service, username, password, expected_code):
 @allure.feature("桩单测模块")
 @allure.story("桩服务响应")
 @pytest.mark.smoke
+@log_time
 def test_lock_inventory_success(inventory_service):
     """
     示例 2：桩服务单测接口，桩服务响应。

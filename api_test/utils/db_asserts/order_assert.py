@@ -15,7 +15,7 @@ def assert_order_status(db: MySQLClient, order_id: str, expected: str):
 def assert_order_exists(db: MySQLClient, order_id: str):
     """断言订单存在"""
     row = db.query_one(
-        "SELECT 1 FROM orders WHERE order_id = %s", (order_id,)
+        "SELECT status FROM orders WHERE order_id = %s", (order_id,)
     )
     assert row is not None, f"订单 {order_id} 不存在"
 

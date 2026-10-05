@@ -54,6 +54,8 @@ class OrderApi:
             quantity=quantity,
             mock_mode=mock_mode,
         )
+        if resp is None:
+            raise ConnectionError("创建订单失败：无法连接到订单服务，返回结果为 None")
         return resp.json()
 
     # ─── GET 示例 ──────────────────────────────────────────────────────────────

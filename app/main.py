@@ -25,13 +25,14 @@ if not all([DB_HOST, DB_USER, DB_PASSWORD, DB_NAME]):
     raise ValueError("缺少必填数据库配置，请检查 .env 文件")
 
 DATABASE_URL = f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?charset=utf8mb4"
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_recycle=3600)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_recycle=3600,pool_size=20,max_overflow=30)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 # ─── 桩服务地址（从 .env 读取） ────────────────────────────────────────────────
 INVENTORY_URL = os.getenv("INVENTORY_URL", "http://localhost:8001")
 PAYMENT_URL = os.getenv("PAYMENT_URL", "http://localhost:8002")
+
 
 # ─── 数据库模型 ────────────────────────────────────────────────────────────────
 class User(Base):
@@ -157,9 +158,14 @@ def create_payment(req: CreatePaymentRequest, x_mock_mode: str = Header(None, al
     创建支付。
     """
     headers = {"X-Mock-Mode": x_mock_mode} if x_mock_mode else {}
+    # 1. 用行锁查询订单（关键：with_for_update）
+    # .execute("SET SESSION innodb_lock_wait_timeout = 30") # 效果：任何请求等锁最多 3 秒——超时立刻抛异常，释放连接。
+    order = db.query(Order).filter(
+        Order.order_id == req.order_id
+    ).with_for_update().first()
 
     # 1. 校验订单存在
-    order = db.query(Order).filter(Order.order_id == req.order_id).first()
+    # order = db.query(Order).filter(Order.order_id == req.order_id).first()
     if not order:
         return {"code": 3001, "msg": "订单不存在", "data": None}
 
@@ -167,7 +173,14 @@ def create_payment(req: CreatePaymentRequest, x_mock_mode: str = Header(None, al
     if order.status != "PENDING_PAYMENT":
         return {"code": 3002, "msg": "订单状态不允许支付", "data": None}
 
-    # 3. 调用支付桩创建支付
+    # 3. 【新增】检查该订单是否已有支付记录
+    existing_payment = db.query(PaymentRecord).filter(
+        PaymentRecord.order_id == req.order_id
+    ).first()
+    if existing_payment:
+        return {"code": 3002, "msg": "订单已发起过支付", "data": None}
+
+    # 4. 调用支付桩创建支付
     pay_resp = requests.post(
         f"{PAYMENT_URL}/payment/create",
         json={"order_id": req.order_id, "amount": req.amount},
@@ -178,7 +191,7 @@ def create_payment(req: CreatePaymentRequest, x_mock_mode: str = Header(None, al
     if pay_data.get("code") != 0:
         return {"code": pay_data.get("code", -1), "msg": pay_data.get("msg", "支付创建失败"), "data": None}
 
-    # 4. 写入支付记录
+    # 5. 写入支付记录
     payment_id = pay_data["data"]["payment_id"]
     payment = PaymentRecord(
         payment_id=payment_id,
