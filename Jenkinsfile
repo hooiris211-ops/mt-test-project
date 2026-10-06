@@ -10,6 +10,21 @@ pipeline {
         allure 'allure'
     }
 
+    parameters {
+        choice(name: 'TEST_SUITE',
+               choices: ['full', 'smoke', 'regression', 'order', 'payment', 'concurrent'],
+               description: '''选择要执行的用例集：
+- full: 全量测试（常规+并发分两批）
+- smoke: 冒烟测试
+- regression: 回归测试（排除并发）
+- order: 订单模块
+- payment: 支付模块
+- concurrent: 并发测试''')
+        string(name: 'PYTEST_EXTRA',
+               defaultValue: '-v',
+               description: '额外的 pytest 参数（如 -v、-s、--reruns 2）')
+    }
+
     triggers {
         cron('H 10 * * *')
     }
@@ -39,7 +54,6 @@ PAYMENT_URL=http://localhost:8002
 
 ENV=dev
 ENVEOF
-                    cat ${WORKSPACE}/.env
                 '''
             }
         }
@@ -54,23 +68,40 @@ ENVEOF
             }
         }
 
-        stage('Run Normal Tests') {
+        stage('Run Tests') {
             steps {
-                echo '===== 跑常规用例 ====='
-                sh '''
-                    cd ${WORKSPACE}
-                    ${PYTHON} -m pytest -m "not concurrent" -v --alluredir=allure-results --clean-alluredir
-                '''
-            }
-        }
+                script {
+                    def markerMap = [
+                        'smoke': 'smoke',
+                        'regression': 'not concurrent',
+                        'order': 'order',
+                        'payment': 'payment',
+                        'concurrent': 'concurrent'
+                    ]
 
-        stage('Run Concurrent Tests') {
-            steps {
-                echo '===== 跑并发用例 ====='
-                sh '''
-                    cd ${WORKSPACE}
-                    ${PYTHON} -m pytest -m concurrent -v --alluredir=allure-results
-                '''
+                    echo "当前选择: ${params.TEST_SUITE}"
+                    echo "额外参数: ${params.PYTEST_EXTRA}"
+
+                    if (params.TEST_SUITE == 'full') {
+                        sh """
+                            cd ${WORKSPACE}
+                            ${PYTHON} -m pytest -m "not concurrent" ${params.PYTEST_EXTRA} \
+                                --alluredir=allure-results-normal --clean-alluredir
+                        """
+                        sh """
+                            cd ${WORKSPACE}
+                            ${PYTHON} -m pytest -m "concurrent" ${params.PYTEST_EXTRA} \
+                                --alluredir=allure-results-concurrent --clean-alluredir
+                        """
+                    } else {
+                        def marker = markerMap[params.TEST_SUITE]
+                        sh """
+                            cd ${WORKSPACE}
+                            ${PYTHON} -m pytest -m "${marker}" ${params.PYTEST_EXTRA} \
+                                --alluredir=allure-results-normal --clean-alluredir
+                        """
+                    }
+                }
             }
         }
     }
@@ -78,11 +109,22 @@ ENVEOF
     post {
         always {
             echo '===== 生成 Allure 报告 ====='
-            allure includeProperties: false,
-                   jdk: '',
-                   results: [[path: 'allure-results']]
+            script {
+                def resultPaths = []
+                if (fileExists('allure-results-normal')) {
+                    resultPaths.add([path: 'allure-results-normal'])
+                }
+                if (fileExists('allure-results-concurrent')) {
+                    resultPaths.add([path: 'allure-results-concurrent'])
+                }
 
-            archiveArtifacts artifacts: 'allure-results/**/*', allowEmptyArchive: true
+                if (resultPaths.size() > 0) {
+                    allure includeProperties: false,
+                           jdk: '',
+                           results: resultPaths
+                }
+            }
+            archiveArtifacts artifacts: 'allure-results-*/**/*', allowEmptyArchive: true
         }
     }
 }
