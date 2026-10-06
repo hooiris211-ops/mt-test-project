@@ -86,19 +86,19 @@ ENVEOF
                     if (params.TEST_SUITE == 'full') {
                         sh """
                             cd ${WORKSPACE}
-                            ${PYTHON} -m pytest -m "not concurrent" ${params.PYTEST_EXTRA} \
+                            ${PYTHON} -m pytest -m "not concurrent" ${params.PYTEST_EXTRA} \\
                                 --alluredir=allure-results-normal --clean-alluredir
                         """
                         sh """
                             cd ${WORKSPACE}
-                            ${PYTHON} -m pytest -m "concurrent" ${params.PYTEST_EXTRA} \
+                            ${PYTHON} -m pytest -m "concurrent" ${params.PYTEST_EXTRA} \\
                                 --alluredir=allure-results-concurrent --clean-alluredir
                         """
                     } else {
                         def marker = markerMap[params.TEST_SUITE]
                         sh """
                             cd ${WORKSPACE}
-                            ${PYTHON} -m pytest -m "${marker}" ${params.PYTEST_EXTRA} \
+                            ${PYTHON} -m pytest -m "${marker}" ${params.PYTEST_EXTRA} \\
                                 --alluredir=allure-results-normal --clean-alluredir
                         """
                     }
@@ -118,7 +118,6 @@ ENVEOF
                 if (fileExists('allure-results-concurrent')) {
                     resultPaths.add([path: 'allure-results-concurrent'])
                 }
-
                 if (resultPaths.size() > 0) {
                     allure includeProperties: false,
                            jdk: '',
@@ -130,31 +129,33 @@ ENVEOF
 
         success {
             echo '===== 测试通过，发钉钉通知 ====='
+            writeFile file: 'dingtalk-payload.json', text: """{
+    "msgtype": "markdown",
+    "markdown": {
+        "title": "测试通过",
+        "text": "## 测试通过\\n- 项目: ${JOB_NAME}\\n- 用例集: ${params.TEST_SUITE}\\n- 构建号: #${BUILD_NUMBER}\\n- 详情: [点击查看](${BUILD_URL})"
+    }
+}"""
             sh '''
                 curl -s -X POST "https://oapi.dingtalk.com/robot/send?access_token=${DINGTALK_TOKEN}" \\
                     -H "Content-Type: application/json" \\
-                    -d "{
-                        \\"msgtype\\": \\"markdown\\",
-                        \\"markdown\\": {
-                            \\"title\\": \\"测试通过\\",
-                            \\"text\\": \\"## 测试通过\\\\n- 项目: ${JOB_NAME}\\\\n- 用例集: ${params.TEST_SUITE}\\\\n- 构建号: #${BUILD_NUMBER}\\\\n- 详情: [点击查看](${BUILD_URL})\\"
-                        }
-                    }" || true
+                    -d @dingtalk-payload.json || true
             '''
         }
 
         failure {
             echo '===== 测试失败，发钉钉告警 ====='
+            writeFile file: 'dingtalk-payload.json', text: """{
+    "msgtype": "markdown",
+    "markdown": {
+        "title": "测试失败",
+        "text": "## 测试失败\\n- 项目: ${JOB_NAME}\\n- 用例集: ${params.TEST_SUITE}\\n- 构建号: #${BUILD_NUMBER}\\n- 详情: [点击查看](${BUILD_URL})"
+    }
+}"""
             sh '''
                 curl -s -X POST "https://oapi.dingtalk.com/robot/send?access_token=${DINGTALK_TOKEN}" \\
                     -H "Content-Type: application/json" \\
-                    -d "{
-                        \\"msgtype\\": \\"markdown\\",
-                        \\"markdown\\": {
-                            \\"title\\": \\"测试失败\\",
-                            \\"text\\": \\"## 测试失败\\\\n- 项目: ${JOB_NAME}\\\\n- 用例集: ${params.TEST_SUITE}\\\\n- 构建号: #${BUILD_NUMBER}\\\\n- 详情: [点击查看](${BUILD_URL})\\"
-                        }
-                    }" || true
+                    -d @dingtalk-payload.json || true
             '''
         }
     }
