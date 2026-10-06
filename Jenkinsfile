@@ -3,6 +3,7 @@ pipeline {
 
     environment {
         PYTHON = "/opt/miniconda3/bin/python"
+        DINGTALK_TOKEN = "a0d639cf52972d672167b37f2647d56fd81d6f85c34a695062100b4b34b53026"
     }
 
     tools {
@@ -126,5 +127,36 @@ ENVEOF
             }
             archiveArtifacts artifacts: 'allure-results-*/**/*', allowEmptyArchive: true
         }
+
+        success {
+            echo '===== 测试通过，发钉钉通知 ====='
+            sh '''
+                curl -s -X POST "https://oapi.dingtalk.com/robot/send?access_token=${DINGTALK_TOKEN}" \\
+                    -H "Content-Type: application/json" \\
+                    -d "{
+                        \\"msgtype\\": \\"markdown\\",
+                        \\"markdown\\": {
+                            \\"title\\": \\"测试通过\\",
+                            \\"text\\": \\"## 测试通过\\\\n- 项目: ${JOB_NAME}\\\\n- 用例集: ${params.TEST_SUITE}\\\\n- 构建号: #${BUILD_NUMBER}\\\\n- 详情: [点击查看](${BUILD_URL})\\"
+                        }
+                    }" || true
+            '''
+        }
+
+        failure {
+            echo '===== 测试失败，发钉钉告警 ====='
+            sh '''
+                curl -s -X POST "https://oapi.dingtalk.com/robot/send?access_token=${DINGTALK_TOKEN}" \\
+                    -H "Content-Type: application/json" \\
+                    -d "{
+                        \\"msgtype\\": \\"markdown\\",
+                        \\"markdown\\": {
+                            \\"title\\": \\"测试失败\\",
+                            \\"text\\": \\"## 测试失败\\\\n- 项目: ${JOB_NAME}\\\\n- 用例集: ${params.TEST_SUITE}\\\\n- 构建号: #${BUILD_NUMBER}\\\\n- 详情: [点击查看](${BUILD_URL})\\"
+                        }
+                    }" || true
+            '''
+        }
+    }
     }
 }
