@@ -3,7 +3,7 @@ pipeline {
 
     environment {
         PYTHON = "/opt/miniconda3/bin/python"
-        DINGTALK_TOKEN = "a0d639cf52972d672167b37f2647d56fd81d6f85c34a695062100b4b34b53026"
+        DINGTALK_TOKEN = "86e6db37dc0dd07d9234bc77be33a0fa4024e6988bf58ed3a3c333d57e387f48"
     }
 
     tools {
