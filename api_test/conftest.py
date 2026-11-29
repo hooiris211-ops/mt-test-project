@@ -129,5 +129,3 @@ def payment_service(payment_api) -> PaymentService:
 @pytest.fixture(scope="session")
 def inventory_service(inventory_client) -> InventoryService:
     return InventoryService(InventoryApi(inventory_client))
-
-
