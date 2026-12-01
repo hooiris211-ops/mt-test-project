@@ -162,7 +162,7 @@ def create_payment(req: CreatePaymentRequest, x_mock_mode: str = Header(None, al
     # .execute("SET SESSION innodb_lock_wait_timeout = 30") # 效果：任何请求等锁最多 3 秒——超时立刻抛异常，释放连接。
     order = db.query(Order).filter(
         Order.order_id == req.order_id
-    ).with_for_update().first()
+    ).first()
 
     # 1. 校验订单存在
     # order = db.query(Order).filter(Order.order_id == req.order_id).first()
@@ -230,7 +230,7 @@ def payment_callback(req: PaymentCallbackRequest, db=Depends(get_db)):
 
 
 @app.get("/api/order/{order_id}")
-def get_order(order_id: str, db=Depends(get_db)):
+def get_order(order_id: str,db=Depends(get_db)):
     """
     查询订单详情。
     """
